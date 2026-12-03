@@ -8,7 +8,7 @@
 
 [![Forge Neo](https://img.shields.io/badge/Forge-Neo-blue)](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-0.0.3-blueviolet.svg)](#-whats-new)
+[![Version](https://img.shields.io/badge/Version-0.0.4-blueviolet.svg)](#-whats-new)
 
 > **Extension for [Stable Diffusion WebUI Forge Neo](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)**
 
@@ -31,6 +31,11 @@ Save your full txt2img/img2img setup once — model, sampler, prompts, Hires set
 ---
 
 ## 🆕 What's New
+
+### v0.0.4 — Size, Hires and Distilled CFG on Forge Neo 2.31
+
+- **Width and height are saved and restored again** on Forge Neo 2.31, which leaves them, the hires controls and Distilled CFG out of its own list of settings
+- **Works on translated interfaces**, such as Korean, where finding these controls by their label failed
 
 ### v0.0.3 — Reliable Application and Portable Configs
 
@@ -58,6 +63,11 @@ Save your full txt2img/img2img setup once — model, sampler, prompts, Hires set
 ---
 
 ## 📖 Changelog
+
+### v0.0.4 — Size, Hires and Distilled CFG on Forge Neo 2.31
+
+- **Width and height are saved and restored again** on Forge Neo 2.31, which leaves them, the hires controls and Distilled CFG out of its own list of settings
+- **Works on translated interfaces**, such as Korean, where finding these controls by their label failed
 
 ### v0.0.3 — Reliable Application and Portable Configs
 
@@ -91,6 +101,8 @@ Save your full txt2img/img2img setup once — model, sampler, prompts, Hires set
 ---
 
 ## 🗺️ Roadmap
+
+### v0.0.4 — Size, Hires and Distilled CFG on Forge Neo 2.31 *(complete)* ✅
 
 ### v0.0.3 — Reliable Application and Portable Configs *(complete)* ✅
 
