@@ -21,7 +21,6 @@ Save your full txt2img/img2img setup once — model, sampler, prompts, Hires set
 ## 📋 Table of Contents
 
 - [What's New](#-whats-new)
-- [Changelog](#-changelog)
 - [Roadmap](#️-roadmap)
 - [Features](#-features)
 - [Installation](#-installation)
@@ -37,66 +36,7 @@ Save your full txt2img/img2img setup once — model, sampler, prompts, Hires set
 - **Width and height are saved and restored again** on Forge Neo 2.31, which leaves them, the hires controls and Distilled CFG out of its own list of settings
 - **Works on translated interfaces**, such as Korean, where finding these controls by their label failed
 
-### v0.0.3 — Reliable Application and Portable Configs
-
-- Sampler, steps and schedule type resolve through live Forge controls in txt2img and img2img
-- CFG Scale and Denoising Strength keep explicit compatibility fallbacks
-- **Save Config** opens an inline name field: Enter saves, Escape or Cancel closes it
-- Save confirmation waits for successful storage; failed saves keep existing configs intact
-- Automatic version history remains enabled when saving changes to an existing config
-- Complete config application waits for options and reports applied, unavailable and failed fields
-- **Undo** restores values captured before the last complete application, including options
-- **Export JSON** shares an individual config with its original effective values
-- **Import JSON** previews values and compatibility, then saves a new config without overwriting or applying it
-- Unavailable choices are skipped when exposed by the host; numeric and boolean comparisons correctly detect differences
-- Narrow modal layouts accommodate the application feedback and import controls
-
-### v0.0.2 — Version History UX
-
-- **Config overwrite creates version history** — each Save Changes archives the previous state into History
-- **History version cards are preview-first** — click a card to preview, use Restore to apply
-- **Vertical version list** with compact summary and change count per version
-- **History startup layout is stable** — no horizontal flash on first load
-- **Last version card no longer clipped** at the bottom of the list
-- **Schedule Type support** improved in save/restore inspector coverage
-
----
-
-## 📖 Changelog
-
-### v0.0.4 — Size, Hires and Distilled CFG on Forge Neo 2.31
-
-- **Width and height are saved and restored again** on Forge Neo 2.31, which leaves them, the hires controls and Distilled CFG out of its own list of settings
-- **Works on translated interfaces**, such as Korean, where finding these controls by their label failed
-
-### v0.0.3 — Reliable Application and Portable Configs
-
-- Await complete config application and show per-field results with expandable details
-- Add one-level Undo, retaining only unfinished fields when restoration needs a retry
-- Export individual configs with their original effective defaults and explicit overrides
-- Import validated JSON through a preview, with a new identity and confirmed storage
-- Improve sampler, steps, scheduler, CFG and denoising capture/restore compatibility
-- Add inline naming and reliable save completion for IndexedDB and file storage
-- Correct comparisons of numeric and boolean UI values and improve narrow modal layouts
-- Preserve automatic config version history and keep TypeScript and shipped JavaScript synchronized
-
-### v0.0.2 — Version History UX
-
-- Save Changes on an existing config archives the previous state into History
-- Version entries show version number, timestamp, and short change summary
-- History supports cleaner version browsing and restore flow
-- Startup layout in History stabilized to prevent first-load horizontal flicker
-- History version list container sizing corrected to prevent bottom clipping
-- Search and sampler-related mapping coverage improved
-
-### v0.0.1 — Forge Neo Baseline
-
-- Fixed initialization race issues on Forge Neo
-- Fixed undefined preview values in key generation fields
-- Added missing Hires CFG fields to capture/restore flow
-- Sampling and batch values fixed in previews
-- Negative Prompt capture reliability improved
-- Hires Distilled CFG Scale covered for txt2img/img2img
+Full version history: [Changelog](https://github.com/eduardoabreu81/sd-webui-state-manager-neo/wiki/Changelog) on the wiki.
 
 ---
 
