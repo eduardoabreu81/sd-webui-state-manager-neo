@@ -10,7 +10,7 @@
 [![reForge](https://img.shields.io/badge/reForge-Gradio_6-blue)](https://github.com/Panchovix/stable-diffusion-webui-reForge)
 [![Gradio](https://img.shields.io/badge/Gradio-4.40_%7C_6-orange)](https://gradio.app/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-0.0.4-blueviolet.svg)](#-whats-new)
+[![Version](https://img.shields.io/badge/Version-0.0.5-blueviolet.svg)](#-whats-new)
 
 > **Extension for [Stable Diffusion WebUI Forge Neo](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo) and [reForge](https://github.com/Panchovix/stable-diffusion-webui-reForge)**
 
@@ -33,10 +33,12 @@ Save your full txt2img/img2img setup once — model, sampler, prompts, Hires set
 
 ## 🆕 What's New
 
-### v0.0.4 — Size, Hires and Distilled CFG on Forge Neo 2.31
+### v0.0.5 — Runs On reForge
 
-- **Width and height are saved and restored again** on Forge Neo 2.31, which leaves them, the hires controls and Distilled CFG out of its own list of settings
-- **Works on translated interfaces**, such as Korean, where finding these controls by their label failed
+- **Works on reForge** - Save Config, Apply Config, Undo, History and Startup Config now work on [reForge](https://github.com/Panchovix/stable-diffusion-webui-reForge) (Gradio 6), including dropdowns, the Hires fix and Refiner sections and img2img settings applied before the img2img tab is opened
+- **The panel shows up on the right tab** - on reForge it no longer appears under img2img while you are on txt2img (reForge names that tab "txt2media")
+- **Tidy tab row** - the Configs, History and Settings tabs stay on one row on Gradio 6
+- Forge Neo works as before
 
 Full version history: [Changelog](https://github.com/eduardoabreu81/sd-webui-state-manager-neo/wiki/Changelog) on the wiki.
 

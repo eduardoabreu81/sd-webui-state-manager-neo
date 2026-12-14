@@ -213,7 +213,7 @@ def state_manager_api(blocks: gr.Blocks, app: FastAPI):
 
     @app.get("/statemanager/version")
     async def version():
-        return {"version": "0.0.4"}
+        return {"version": "0.0.5"}
 
     @app.get("/statemanager/componentids")
     async def get_component_ids():
