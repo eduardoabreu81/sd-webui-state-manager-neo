@@ -23,7 +23,6 @@ Save your full txt2img/img2img setup once — model, sampler, prompts, Hires set
 ## 📋 Table of Contents
 
 - [What's New](#-whats-new)
-- [Roadmap](#️-roadmap)
 - [Features](#-features)
 - [Installation](#-installation)
 - [Quick Start](#-quick-start)
@@ -39,32 +38,6 @@ Save your full txt2img/img2img setup once — model, sampler, prompts, Hires set
 - Nothing changes once you click or type on the page, and nothing changes on reForge, which does not reapply a preset at load
 
 Full version history: [Changelog](https://github.com/eduardoabreu81/sd-webui-state-manager-neo/wiki/Changelog) on the wiki.
-
----
-
-## 🗺️ Roadmap
-
-### v0.0.6 — Steps, CFG and Size on Forge Neo *(complete)* ✅
-
-### v0.0.5 — Runs on reForge *(complete)* ✅
-
-### v0.0.4 — Size, Hires and Distilled CFG on Forge Neo 2.31 *(complete)* ✅
-
-### v0.0.3 — Reliable Application and Portable Configs *(complete)* ✅
-
-### v0.0.2 — Version History UX *(complete)* ✅
-
-### v0.1.0 *(planned)*
-
-- Expanded field coverage (Refiner and script-specific values)
-- Better metadata options for configs
-- Thumbnail support in History version cards
-
-### v0.2.0 *(planned)*
-
-- Pinned/favorite config improvements
-- Batch config import/export and migration tools
-- Side-by-side version comparison tools
 
 ---
 
