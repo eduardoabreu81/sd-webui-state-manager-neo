@@ -40,6 +40,65 @@ def is_forge_host() -> bool:
 
 IS_FORGE = is_forge_host()
 
+try:
+    GRADIO_MAJOR = int(str(gr.__version__).split(".")[0])
+except ValueError:
+    GRADIO_MAJOR = 0  # unknown version: keep the Gradio 4 behaviour
+LIVE_READ_ELEM_ID = "sd_webui_sm_live_read"
+LIVE_WRITE_ELEM_ID = "sd_webui_sm_live_write"
+_live_bridge = {"root": None}
+
+
+def wire_live_value_bridge(component, **kwargs):
+    """Gradio 6 only: wire two JS-only events over every labelled form component.
+
+    On Gradio 6 (Svelte 5) the frontend no longer exposes component instances, and gradio_config only
+    holds initial values. Gradio hands a JS event its inputs' live values and applies the values the JS
+    returns to its outputs, mounted or not (img2img and closed accordions are only built once opened),
+    so these two events let statemanager.js read and write the real UI state. Gradio 4 keeps $set.
+
+    Runs when the footer is created: it is the last thing the WebUI adds to the main Blocks after all
+    tabs are rendered, so every component State Manager tracks already exists.
+    """
+    if kwargs.get("elem_id") != "footer":
+        return
+
+    from gradio.context import Context
+
+    root = Context.root_block
+    # once per UI build: Reload UI builds a new main Blocks
+    if root is None or _live_bridge["root"] is root:
+        return
+    _live_bridge["root"] = root
+
+    try:
+        targets = [
+            block for block in root.blocks.values()
+            if isinstance(block, gr.components.FormComponent)
+            and (getattr(block, "label", None) or str(getattr(block, "elem_id", None) or "").startswith("setting_"))
+        ]
+        read_button = gr.Button(visible="hidden", elem_id=LIVE_READ_ELEM_ID, elem_classes=["sd-webui-sm-live-bridge"])
+        write_button = gr.Button(visible="hidden", elem_id=LIVE_WRITE_ELEM_ID, elem_classes=["sd-webui-sm-live-bridge"])
+        read_button.click(
+            fn=None,
+            js="(...values) => { window.stateManager?.receiveLiveValues?.(values); }",
+            inputs=targets,
+            outputs=None,
+            queue=False,
+            show_progress="hidden",
+        )
+        write_button.click(
+            fn=None,
+            js=f"() => window.stateManager?.takeLiveUpdates?.() ?? Array({len(targets)}).fill({{__type__: 'update'}})",
+            inputs=None,
+            outputs=targets,
+            queue=False,
+            show_progress="hidden",
+        )
+        print(f"[StateManager] Live value bridge wired over {len(targets)} components")
+    except Exception as e:
+        print(f"[StateManager] WARNING: Could not wire the live value bridge, saving and applying configs may not work on this Gradio version: {e}")
+
 class ContentsDataModel(BaseModel):
     contents: Annotated[str, Body(embed=True)]
 
@@ -274,6 +333,8 @@ def statemanager_option_button_component(py_click, js_click, **kwargs):
     empty component list issues during UI initialization.
     """
     class_list = "sd-webui-statemanager-option-button " + kwargs.pop('elem_classes', '')
+    # Settings hands every setting component a label; a Button has none (Gradio 6 warns about it)
+    kwargs.pop('label', None)
     button = gr.Button(elem_classes=class_list, **kwargs)
 
     # Safe event binding with error catching for Forge Neo compatibility
@@ -314,3 +375,5 @@ else:
 
     script_callbacks.on_app_started(state_manager_api)
     script_callbacks.on_ui_settings(on_ui_settings)
+    if GRADIO_MAJOR >= 6:
+        script_callbacks.on_after_component(wire_live_value_bridge)

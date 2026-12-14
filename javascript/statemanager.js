@@ -2556,6 +2556,9 @@
         }
     };
     sm.updateInspector = async function () {
+        if (sm.liveBridge.ready) {
+            await sm.refreshLiveComponentValues();
+        }
         sm.captureInspectorAccordionState?.();
         sm.inspector.innerHTML = "";
         const isHistoryVersionMode = sm.isHistoryVersionPreviewMode();
@@ -2825,7 +2828,10 @@
                 useButton?.remove?.();
             }
             if (sm.componentMap.hasOwnProperty(settingPath)) {
-                quickSettingParameter.dataset['valueDiff'] = (sm.componentMap[settingPath].entries[0].component.instance.$$.ctx[0] == entryQuickSettings[settingPath] ? 'same' : 'changed');
+                // Gradio 6 has no component instances: read the setting through the live value bridge
+                const quickSettingEntry = sm.componentMap[settingPath].entries[0];
+                const currentQuickSetting = sm.liveBridge.ready ? sm.getMappedComponentEntryValue(quickSettingEntry) : quickSettingEntry.component.instance.$$.ctx[0];
+                quickSettingParameter.dataset['valueDiff'] = (currentQuickSetting == entryQuickSettings[settingPath] ? 'same' : 'changed');
             }
             else {
                 quickSettingParameter.dataset['valueDiff'] = 'missing';
@@ -3473,6 +3479,9 @@
         if (!sm.memoryStorage?.currentDefault || !sm.componentMapReady || sm.storageLoadFailed) {
             throw new Error('State Manager is not ready. Reload the UI if initialization failed.');
         }
+        if (sm.liveBridge.ready) {
+            await sm.refreshLiveComponentValues();
+        }
         return {
             saveVersion: sm.version,
             type: type, // txt2img | img2img
@@ -3663,6 +3672,9 @@
         if (!entry) {
             return undefined;
         }
+        if (typeof entry.component?.instance?.$set != 'function' && sm.hasLiveValue(entry.component?.id)) {
+            return sm.liveBridge.values.has(entry.component.id) ? sm.liveBridge.values.get(entry.component.id) : entry.component.props?.value;
+        }
         if (entry.source == 'ui-config') {
             const element = sm.findWritableInput(sm.findElementBySelectorOrFallback(entry.path));
             if (!element) {
@@ -3713,6 +3725,10 @@
         if (!entry) {
             return;
         }
+        if (typeof entry.component?.instance?.$set != 'function' && sm.hasLiveValue(entry.component?.id)) {
+            sm.setLiveComponentValue(entry.component.id, value);
+            return;
+        }
         if (entry.source == 'ui-config') {
             const element = sm.findWritableInput(sm.findElementBySelectorOrFallback(entry.path));
             if (!element) {
@@ -3734,11 +3750,192 @@
             element.dispatchEvent(new Event('change', { bubbles: true }));
             return;
         }
+        if (sm.liveBridge.gradio6 && typeof entry.component?.instance?.$set != 'function') {
+            // Gradio 6 without the live value bridge: only plain inputs can be written through the DOM
+            const element = sm.findWritableInput(entry.element);
+            if (!element) {
+                throw new Error('This control cannot be written on this Gradio version.');
+            }
+            sm.writeDomInputValue(element, value);
+            return;
+        }
         entry.component.props.value = value;
         entry.component.instance.$set({ value: entry.component.props.value });
         const e = new Event('change', { bubbles: true });
         Object.defineProperty(e, 'target', { value: entry.element });
         entry.element.dispatchEvent(e);
+    };
+    sm.writeDomInputValue = function (element, value) {
+        if (element instanceof HTMLInputElement && element.type == 'checkbox') {
+            element.checked = Boolean(value);
+        }
+        else {
+            element.value = `${value ?? ''}`;
+        }
+        element.dispatchEvent(new Event('input', { bubbles: true }));
+        element.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    // Gradio 6 (reForge, Forge Neo on Gradio 6) runs on Svelte 5: component instances are out of reach and gradio_config
+    // keeps only initial values. scripts/api.py wires two JS-only events over the form components there: Gradio passes the
+    // live values to the read event and applies what the write event returns, whether the control is mounted or not
+    // (img2img and closed accordions are only built once opened). Gradio 4 never has these events and keeps using $set.
+    sm.liveBridge = { ready: false, gradio6: false, ids: [], index: new Map(), values: new Map(), pending: new Map(), writing: null,
+        flushing: null, flushHandle: null, readWaiters: [], writeWaiters: [] };
+    sm.initLiveBridge = function () {
+        const bridge = sm.liveBridge;
+        bridge.ready = false;
+        bridge.gradio6 = parseInt(`${gradio_config?.version ?? ''}`.split('.')[0]) >= 6;
+        const components = gradio_config?.components || [];
+        const dependencies = gradio_config?.dependencies || [];
+        // Svelte 4 (Gradio 4, Forge Neo) exposes $set: that path stays as it is
+        if (!bridge.gradio6 || components.some(component => typeof component?.instance?.$set == 'function')) {
+            return false;
+        }
+        const dependencyOf = elemId => {
+            const id = components.find(component => component.props?.elem_id == elemId)?.id;
+            return id === undefined ? undefined : dependencies.find(dependency => (dependency.targets || []).some(target => target[0] == id));
+        };
+        const read = dependencyOf('sd_webui_sm_live_read');
+        const write = dependencyOf('sd_webui_sm_live_write');
+        if (!Array.isArray(read?.inputs) || !Array.isArray(write?.outputs) || `${read.inputs}` != `${write.outputs}`) {
+            return false;
+        }
+        bridge.ids = read.inputs;
+        bridge.index = new Map(bridge.ids.map((id, i) => [id, i]));
+        bridge.ready = true;
+        return true;
+    };
+    sm.hasLiveValue = function (componentId) {
+        return sm.liveBridge.ready && componentId !== undefined && sm.liveBridge.index.has(componentId);
+    };
+    sm.findLiveBridgeButton = function (elemId) {
+        const element = app.getElementById(elemId);
+        return element?.matches?.('button') ? element : element?.querySelector?.('button') || null;
+    };
+    // Clicks the bridge button once for every caller waiting on it; resolves false if Gradio never runs the event
+    sm.waitForLiveBridge = function (waiters, button) {
+        return new Promise(resolve => {
+            const done = ok => {
+                clearTimeout(timer);
+                resolve(ok);
+            };
+            const timer = setTimeout(() => {
+                const i = waiters.indexOf(done);
+                if (i > -1) {
+                    waiters.splice(i, 1);
+                }
+                resolve(false);
+            }, 3000);
+            waiters.push(done);
+            if (waiters.length == 1) {
+                button.click();
+            }
+        });
+    };
+    // The read event's JS: live values in the order of its inputs
+    sm.receiveLiveValues = function (values) {
+        const bridge = sm.liveBridge;
+        // Lists arrive as live Svelte 5 proxies: keep a plain copy, or a saved config would follow later UI edits
+        const copy = value => value !== null && typeof value == 'object' ? JSON.parse(JSON.stringify(value)) : value;
+        bridge.ids.forEach((id, i) => bridge.values.set(id, copy(values?.[i])));
+        // Writes not sent yet stay authoritative
+        bridge.pending.forEach((value, id) => bridge.values.set(id, value));
+        bridge.readWaiters.splice(0).forEach(resolve => resolve(true));
+    };
+    // The write event's JS: one update per output, an empty update leaves the control untouched
+    sm.takeLiveUpdates = function () {
+        const bridge = sm.liveBridge;
+        const writing = bridge.writing || new Map();
+        bridge.writing = null;
+        const updates = bridge.ids.map(id => writing.has(id) ? { __type__: 'update', value: writing.get(id) } : { __type__: 'update' });
+        // Let Gradio apply them (and run the controls' change events) before anyone reads back
+        setTimeout(() => bridge.writeWaiters.splice(0).forEach(resolve => resolve(true)), 50);
+        return updates;
+    };
+    sm.setLiveComponentValue = function (componentId, value) {
+        const bridge = sm.liveBridge;
+        bridge.pending.set(componentId, value);
+        bridge.values.set(componentId, value);
+        // Single-field loads from the inspector await nothing: send their writes on the next turn
+        if (bridge.flushHandle == null) {
+            bridge.flushHandle = setTimeout(() => {
+                bridge.flushHandle = null;
+                sm.flushLiveComponentValues();
+            }, 0);
+        }
+    };
+    sm.flushLiveComponentValues = async function () {
+        const bridge = sm.liveBridge;
+        if (bridge.flushHandle != null) {
+            clearTimeout(bridge.flushHandle);
+            bridge.flushHandle = null;
+        }
+        while (bridge.flushing) {
+            await bridge.flushing;
+        }
+        if (!bridge.ready || bridge.pending.size == 0) {
+            return true;
+        }
+        const button = sm.findLiveBridgeButton('sd_webui_sm_live_write');
+        if (!button) {
+            return false;
+        }
+        bridge.writing = bridge.pending;
+        bridge.pending = new Map();
+        bridge.flushing = sm.waitForLiveBridge(bridge.writeWaiters, button);
+        const ok = await bridge.flushing;
+        bridge.flushing = null;
+        if (!ok && bridge.writing) {
+            // The event never ran: keep these writes for the next flush
+            bridge.writing.forEach((value, id) => {
+                if (!bridge.pending.has(id)) {
+                    bridge.pending.set(id, value);
+                }
+            });
+            bridge.writing = null;
+        }
+        return ok;
+    };
+    // Sends pending writes, then reads every live value back
+    sm.refreshLiveComponentValues = async function () {
+        const bridge = sm.liveBridge;
+        if (!bridge.ready) {
+            return false;
+        }
+        await sm.flushLiveComponentValues();
+        const button = sm.findLiveBridgeButton('sd_webui_sm_live_read');
+        return button ? sm.waitForLiveBridge(bridge.readWaiters, button) : false;
+    };
+    // Input accordions are a hidden gr.Checkbox (`<id>-checkbox`) next to a gr.Accordion (`<id>`); on Gradio 6 the checkbox
+    // is read and written through the bridge, and InputAccordion's own change event opens or closes the accordion
+    sm.mapLiveInputAccordions = function (components, componentsByElemId) {
+        for (const accordion of components) {
+            const accordionId = `${accordion.props?.elem_id ?? ''}`;
+            if (accordion.type != 'accordion' || !accordionId) {
+                continue;
+            }
+            const checkbox = componentsByElemId.get(`${accordionId}-checkbox`);
+            const path = `${accordionId.split('_')[0]}/${accordion.props.label}`;
+            if (!checkbox || !sm.hasLiveValue(checkbox.id) || sm.componentMap[path]) {
+                continue;
+            }
+            const data = {
+                entries: [{
+                        source: 'gradio',
+                        path: path,
+                        component: checkbox,
+                        element: app.getElementById(checkbox.props.elem_id)
+                    }]
+            };
+            switch (accordionId) {
+                case 'txt2img_enable':
+                    sm.componentMap['customscript/refiner.py/txt2img/Refiner'] = data;
+                    break;
+                case 'img2img_enable':
+                    sm.componentMap['customscript/refiner.py/img2img/Refiner'] = data;
+                    break;
+            }
+        }
     };
     sm.fetchForgeNeoSelectors = async function () {
         return sm.api.get("forgeneomap")
@@ -3765,6 +3962,7 @@
             }
             sm.componentMap = {};
             const components = gradio_config.components || [];
+            sm.initLiveBridge();
             const componentsById = new Map();
             const componentsByElemId = new Map();
             for (const component of components) {
@@ -3789,8 +3987,10 @@
                         const selector = sm.getForgeNeoSelector(basePath);
                         const element = selector ? app.querySelector(selector) : null;
                         const container = element?.id ? element : element?.closest?.('[id]');
-                        const component = componentsByElemId.get(container?.id);
-                        const hasLiveComponent = typeof component?.instance?.$set == 'function';
+                        // Gradio 6 builds img2img and closed accordions late: also look the component up by the selector's id
+                        const selectorId = sm.liveBridge.ready ? /^#([\w-]+)$/.exec(`${selector ?? ''}`)?.[1] : undefined;
+                        const component = componentsByElemId.get(container?.id) || componentsByElemId.get(selectorId);
+                        const hasLiveComponent = typeof component?.instance?.$set == 'function' || sm.hasLiveValue(component?.id);
                         sm.componentMap[basePath] = {
                             entries: [{
                                     source: hasLiveComponent ? 'gradio' : 'ui-config',
@@ -3837,7 +4037,10 @@
             // They also contain a separate checkbox to override this behaviour, called `xxx-visible-checkbox`
             // To make matters worse, the refiner is just called `txt2img_enable`, and doesn't add itself to the monitored components
             // Since there's no way to retrieve the refiner property path from the accordion, I'm just gonna manually hack those in for now
-            const inputAccordions = document.querySelectorAll('#tab_txt2img .input-accordion, #tab_img2img .input-accordion');
+            if (sm.liveBridge.ready) {
+                sm.mapLiveInputAccordions(components, componentsByElemId);
+            }
+            const inputAccordions = sm.liveBridge.ready ? [] : document.querySelectorAll('#tab_txt2img .input-accordion, #tab_img2img .input-accordion');
             for (const accordion of inputAccordions) {
                 const component = componentsByElemId.get(accordion.id);
                 const checkbox = accordion.parentElement.querySelector(`#${accordion.id}-checkbox`);
@@ -4550,6 +4753,9 @@
             const components = undo ? state.componentSettings : sm.getEffectiveComponentSettings(state);
             const quickSettings = state.quickSettings || {};
             const currentQuick = await sm.getQuickSettings();
+            if (sm.liveBridge.ready) {
+                await sm.refreshLiveComponentValues();
+            }
             const snapshot = { type: state.type, componentSettings: {}, quickSettings: {} };
             for (const path of Object.keys(components)) {
                 const info = sm.utils.getSettingPathInfo(path);
@@ -4569,7 +4775,13 @@
             report.items.push(...await sm.applyQuickParameters(quickSettings));
             const componentItems = sm.applyComponentSettings(components);
             // Svelte schedules updates in a microtask; check again after that flush.
-            await Promise.resolve();
+            // Gradio 6: send the writes through the bridge and read the controls back.
+            if (sm.liveBridge.ready) {
+                await sm.refreshLiveComponentValues();
+            }
+            else {
+                await Promise.resolve();
+            }
             for (const item of componentItems) {
                 if (item.status != 'applied')
                     continue;
@@ -4804,16 +5016,16 @@
     sm.utils = {
         // UI
         getCurrentGenerationTypeFromUI: () => {
-            if (uiCurrentTab.innerText == 'txt2img' || uiCurrentTab.innerText == 'img2img') {
-                return uiCurrentTab.innerText;
+            // The tab that is shown decides: it holds with translated tab names and with reForge, whose txt2img tab is
+            // labelled "txt2media" and whose uiCurrentTab can still point at img2img's own "img2img" sub-tab.
+            // Gradio 6 builds img2img only once it is opened (no element until then).
+            for (const type of ['txt2img', 'img2img']) {
+                const tab = app.getElementById(`tab_${type}`);
+                if (tab && (tab.style.display == 'block' || tab.offsetParent !== null)) {
+                    return type;
+                }
             }
-            // In case of i18n e.g., we fall back to this
-            if (app.getElementById("tab_txt2img").style.display == 'block') {
-                return 'txt2img';
-            }
-            else if (app.getElementById("tab_img2img").style.display == 'block') {
-                return 'img2img';
-            }
+            // Neither shown: another tab (Extras, Settings...) is open
             return null;
         },
         areLooselyEqualValue: (...values) => {
@@ -4966,6 +5178,9 @@
         });
         const componentMapPromise = sm.fetchForgeNeoSelectors().then(() => sm.buildComponentMap());
         await Promise.all([versionPromise, storagePromise, componentMapPromise]);
+        if (sm.liveBridge.ready) {
+            await sm.refreshLiveComponentValues();
+        }
         sm.injectUI();
         sm.applyStartupConfigIfEnabled?.();
     };

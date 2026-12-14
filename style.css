@@ -250,6 +250,19 @@ body.sd-webui-sm-modal-open {
     grid-row: 1;
 }
 
+/* the tab row reuses Gradio's tab classes; Gradio 6 (reForge) makes its tab buttons block-level, so the row is laid
+   out here instead of relying on Gradio's own tab CSS (Gradio 4 looks the same) */
+.sd-webui-sm-navigation > .tabs {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+}
+
+.sd-webui-sm-navigation > .tabs > button[data-sm-tab] {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
 .sd-webui-sm-modal-panel .sd-webui-sm-navigation {
     grid-column: 1/-1;
     height: 2em;
