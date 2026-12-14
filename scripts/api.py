@@ -13,7 +13,7 @@ import modules.script_callbacks as script_callbacks
 from modules import shared, scripts
 
 sys.path.insert(0, os.path.dirname(__file__))
-from forge_neo_compat import FORGE_NEO_SELECTORS
+from forge_neo_compat import FORGE_NEO_SELECTORS, add_selector_paths
 
 
 def is_forge_host() -> bool:
@@ -199,14 +199,49 @@ def state_manager_api(blocks: gr.Blocks, app: FastAPI):
         except Exception as e:
             print(f"[StateManager] WARNING: Failed to load ui-config fallback keys: {e}")
 
+        # Forge Neo leaves its main generation controls out of both (no_config()): add them by selector
+        try:
+            mapped_elem_ids = {getattr(component, "elem_id", None) for component in blocks.ui_loadsave.component_mapping.values()}
+        except Exception:
+            mapped_elem_ids = set()
+        add_selector_paths(component_ids, mapped_elem_ids)
+
         # Log summary
         gradio_count = sum(1 for v in component_ids.values() if v['source'] == 'gradio')
         uiconfig_count = sum(1 for v in component_ids.values() if v['source'] == 'ui-config')
-        print(f"[StateManager] Component resolution: {gradio_count} Gradio + {uiconfig_count} ui-config = {len(component_ids)} total")
+        selector_count = sum(1 for v in component_ids.values() if v['source'] == 'selector')
+        print(f"[StateManager] Component resolution: {gradio_count} Gradio + {uiconfig_count} ui-config + {selector_count} by selector = {len(component_ids)} total")
 
         _cached_component_ids['ready'] = True
         _cached_component_ids['data'] = component_ids
         return component_ids
+
+    def _selector_defaults():
+        """Default value of each control added by selector, read from the component (it has no ui-config entry)."""
+        try:
+            components_by_elem_id = {
+                block.elem_id: block for block in blocks.blocks.values()
+                if isinstance(getattr(block, "elem_id", None), str)
+            }
+        except Exception:
+            return {}
+        result = {}
+        for key, data in _collect_component_ids().items():
+            if not isinstance(data, dict) or data.get("source") != "selector":
+                continue
+            selector = FORGE_NEO_SELECTORS.get(key[:-len("/value")], "")
+            component = components_by_elem_id.get(selector.lstrip("#"))
+            if component is None:
+                continue
+            value = getattr(component, "value", None)
+            if callable(value):
+                continue
+            try:
+                json.dumps(value)
+            except (TypeError, ValueError):
+                continue
+            result[key] = value
+        return result
 
     # Initial log (component collection deferred to first request for Forge Neo compatibility)
     print("[StateManager] API initialized. Component mapping will be collected on first request.")
@@ -237,11 +272,20 @@ def state_manager_api(blocks: gr.Blocks, app: FastAPI):
         
         with open(filepath, 'r', encoding='utf-8') as f:
             contents = json.load(f)
-            
-            return {
-                "hash": sha256sum(filepath),
-                "contents": {k: v for (k, v) in contents.items() if k.endswith("/value")} # We don't need /visible, /min, /max, etc.
-            }
+
+        defaults = {k: v for (k, v) in contents.items() if k.endswith("/value")} # We don't need /visible, /min, /max, etc.
+        defaults_hash = sha256sum(filepath)
+
+        # Controls added by selector (Forge Neo's no_config()) take their default from the component itself.
+        # They get a defaults hash of their own: configs saved before keep theirs, without these keys, so
+        # applying one of them leaves steps, CFG and size as they are instead of resetting them.
+        extra = _selector_defaults()
+        extra = {k: v for (k, v) in extra.items() if k not in defaults}
+        if extra:
+            defaults.update(extra)
+            defaults_hash = hashlib.sha256(f"{defaults_hash}|{json.dumps(extra, sort_keys=True)}".encode("utf-8")).hexdigest()
+
+        return {"hash": defaults_hash, "contents": defaults}
         
     @app.get("/statemanager/savelocation")
     async def get_save_location():

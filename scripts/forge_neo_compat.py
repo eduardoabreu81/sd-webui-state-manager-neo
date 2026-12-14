@@ -42,4 +42,42 @@ FORGE_NEO_SELECTORS = {
     "img2img/Width":                     "#img2img_width",
     "img2img/Height":                    "#img2img_height",
     "img2img/Distilled CFG Scale":       "#img2img_distilled_cfg_scale",
+    # also no_config() in Forge Neo's Hires fix
+    "txt2img/Resize width to":           "#txt2img_hr_resize_x",
+    "txt2img/Resize height to":          "#txt2img_hr_resize_y",
+    "txt2img/Hires sampling method":     "#hr_sampler",
+    "txt2img/Hires schedule type":       "#hr_scheduler",
 }
+
+
+def add_selector_paths(component_ids, mapped_elem_ids):
+    """Add the selector map's paths that neither component_mapping nor ui-config.json know.
+
+    Forge Neo marks steps, CFG, sampler, scheduler, size and most Hires fix controls with
+    no_config(): they are left out of component_mapping and never written to ui-config.json,
+    so on an install whose ui-config.json has no older keys for them, State Manager never saw
+    them. The frontend finds each control through its selector ("selector" source) and drops
+    the path when the WebUI has no such control (reForge has no Distilled CFG, for one).
+
+    Skips a control that is already mapped, by elem_id (reForge maps them all) or by a path
+    that matches without regard to case, and adds one path per control: the sampler script's
+    path first (the one older ui-config files and reForge use), so a saved config keeps one
+    value per control. Returns the paths added, with the "/value" suffix.
+    """
+    known_paths = {str(key).lower() for key in component_ids}
+    taken = {elem_id for elem_id in mapped_elem_ids if elem_id}
+    for path, selector in FORGE_NEO_SELECTORS.items():
+        if f"{path}/value".lower() in known_paths:
+            taken.add(selector.lstrip("#"))
+    added = []
+    ordered = sorted(FORGE_NEO_SELECTORS.items(), key=lambda item: not item[0].startswith("customscript/"))
+    for path, selector in ordered:
+        elem_id = selector.lstrip("#")
+        if elem_id in taken:
+            continue
+        key = f"{path}/value"
+        component_ids[key] = {"id": None, "source": "selector"}
+        known_paths.add(key.lower())
+        taken.add(elem_id)
+        added.append(key)
+    return added

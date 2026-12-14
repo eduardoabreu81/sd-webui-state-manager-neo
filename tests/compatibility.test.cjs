@@ -41,7 +41,14 @@ function host() {
     });
     const sm = window.stateManager;
     sm.forgeNeoSelectorMap = selectors;
+    // The generation tab that is shown decides the active type, as in the real UI
+    elements.set('tab_txt2img', tab(true));
+    elements.set('tab_img2img', tab(false));
     return { sm, elements, window, request, document };
+}
+
+function tab(shown) {
+    return { style: { display: shown ? 'block' : 'none' }, offsetParent: shown ? {} : null, querySelector: () => null, querySelectorAll: () => [] };
 }
 
 function wrapper(id, input) {
@@ -484,3 +491,37 @@ test('failed import persistence leaves existing configs and their order intact',
     assert.equal(JSON.stringify(sm.memoryStorage.savedDefaults), defaultsBefore);
     assert.equal(sm.isSavingCurrentConfig, false);
 });
+
+test('the active type is the generation tab that is shown, not a stale uiCurrentTab label', () => {
+    const { sm, elements } = host();
+    // reForge labels txt2img "txt2media" and its uiCurrentTab can point at img2img's own "img2img" sub-tab
+    assert.equal(sm.utils.getCurrentGenerationTypeFromUI(), 'txt2img');
+    elements.set('tab_txt2img', tab(false));
+    elements.set('tab_img2img', tab(true));
+    assert.equal(sm.utils.getCurrentGenerationTypeFromUI(), 'img2img');
+    elements.set('tab_img2img', tab(false));
+    assert.equal(sm.utils.getCurrentGenerationTypeFromUI(), null);
+});
+
+test('controls Forge Neo leaves out of ui-config are added once by selector, and only where missing', () => {
+    const run = code => JSON.parse(execFileSync('python', ['-c',
+        `import json, sys; sys.path.insert(0, "scripts"); from forge_neo_compat import add_selector_paths\n${code}`
+    ], { encoding: 'utf8' }));
+    // A fresh Forge Neo: steps, CFG, sampler, scheduler and size are in neither list
+    const fresh = run('ids = {}; add_selector_paths(ids, set()); print(json.dumps(ids))');
+    const paths = Object.keys(fresh);
+    for (const path of ['customscript/sampler.py/txt2img/Sampling Steps/value', 'customscript/sampler.py/txt2img/Sampling Method/value',
+        'customscript/sampler.py/txt2img/Schedule Type/value', 'txt2img/CFG Scale/value', 'txt2img/Width/value', 'txt2img/Height/value',
+        'customscript/sampler.py/img2img/Sampling Steps/value', 'img2img/CFG Scale/value']) {
+        assert.ok(paths.includes(path), path);
+        assert.equal(fresh[path].source, 'selector');
+    }
+    // one path per control: no second "txt2img/Sampling steps" next to the sampler script's path
+    assert.ok(!paths.includes('txt2img/Sampling steps/value'));
+    // reForge maps them itself (by elem_id), and an older ui-config key matches without regard to case
+    const mapped = run(`ids = {"txt2img/sampling steps/value": {}}
+print(json.dumps(add_selector_paths(ids, {"txt2img_cfg_scale", "txt2img_width"})))`);
+    assert.ok(!mapped.some(path => /txt2img\/(CFG Scale|Width)|txt2img\/Sampling Steps/i.test(path)), mapped.join());
+    assert.ok(mapped.includes('txt2img/Height/value'));
+});
+

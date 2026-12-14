@@ -3763,7 +3763,7 @@
         entry.component.instance.$set({ value: entry.component.props.value });
         const e = new Event('change', { bubbles: true });
         Object.defineProperty(e, 'target', { value: entry.element });
-        entry.element.dispatchEvent(e);
+        entry.element?.dispatchEvent(e);
     };
     sm.writeDomInputValue = function (element, value) {
         if (element instanceof HTMLInputElement && element.type == 'checkbox') {
@@ -3980,7 +3980,7 @@
                     continue; // Skip other settings like min/max if they sneak in here
                 }
                 const basePath = pathParts.slice(0, pathParts.length - 1).join('/');
-                if (source == 'ui-config') {
+                if (source == 'ui-config' || source == 'selector') {
                     if (!sm.componentMap.hasOwnProperty(basePath)) {
                         // Recover the host's component from our shared selector registry.
                         // Keep the DOM fallback when a live Svelte instance is unavailable.
@@ -3988,15 +3988,19 @@
                         const element = selector ? app.querySelector(selector) : null;
                         const container = element?.id ? element : element?.closest?.('[id]');
                         // Gradio 6 builds img2img and closed accordions late: also look the component up by the selector's id
-                        const selectorId = sm.liveBridge.ready ? /^#([\w-]+)$/.exec(`${selector ?? ''}`)?.[1] : undefined;
-                        const component = componentsByElemId.get(container?.id) || componentsByElemId.get(selectorId);
+                        const selectorId = /^#([\w-]+)$/.exec(`${selector ?? ''}`)?.[1];
+                        const component = componentsByElemId.get(container?.id) || (sm.liveBridge.ready || source == 'selector' ? componentsByElemId.get(selectorId) : undefined);
+                        // Paths added by selector alone (Forge Neo's no_config() controls) only exist where the control does
+                        if (source == 'selector' && !component) {
+                            continue;
+                        }
                         const hasLiveComponent = typeof component?.instance?.$set == 'function' || sm.hasLiveValue(component?.id);
                         sm.componentMap[basePath] = {
                             entries: [{
                                     source: hasLiveComponent ? 'gradio' : 'ui-config',
                                     path: basePath,
                                     component: hasLiveComponent ? component : undefined,
-                                    element: hasLiveComponent ? container : undefined
+                                    element: hasLiveComponent ? (container || app.getElementById(component.props.elem_id)) : undefined
                                 }]
                         };
                     }
