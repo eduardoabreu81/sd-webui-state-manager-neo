@@ -4847,7 +4847,68 @@
             sm.syncStartupConfigSettingsControls?.();
             return;
         }
-        sm.applyAll(startupConfig);
+        sm.applyAll(startupConfig).then(report => sm.guardStartupConfig(startupConfig, report));
+    };
+    // Forge Neo applies its UI preset when the page loads (a load event that runs on the server, then on_preset_change),
+    // after State Manager is ready: sampler, schedule type, steps and CFG went back to the preset's a second after the
+    // startup config had set them. For a while after it is applied, a field of the config that changes while nobody
+    // has clicked or typed on the page is set again (twice at most); the Undo of the first application is kept.
+    sm.startupGuard = { seconds: 10, interval: 500, reapplies: 2 };
+    sm.guardStartupConfig = function (startupConfig, report) {
+        if (!report || report.blocked || report.error) {
+            return Promise.resolve(0);
+        }
+        const guard = sm.startupGuard;
+        const components = sm.getEffectiveComponentSettings(startupConfig);
+        // only the fields that held the config's value right after the application: one the UI cannot take is no drift
+        const watched = (report.items || []).filter(item => item.status == 'applied' && Object.prototype.hasOwnProperty.call(components, item.path)).map(item => item.path);
+        if (watched.length == 0) {
+            return Promise.resolve(0);
+        }
+        let touched = false;
+        const onUserInput = () => { touched = true; };
+        const events = ['pointerdown', 'keydown'];
+        events.forEach(name => document.addEventListener(name, onUserInput, true));
+        const drifted = async () => {
+            if (sm.liveBridge.ready) {
+                await sm.refreshLiveComponentValues();
+            }
+            return watched.filter(path => {
+                const info = sm.utils.getSettingPathInfo(path);
+                const entry = sm.componentMap[sm.resolveComponentPath(info.basePath)]?.entries[info.index];
+                try {
+                    return entry && !sm.utils.areLooselyEqualValue(sm.getMappedComponentEntryValue(entry), components[path]);
+                }
+                catch {
+                    return false;
+                }
+            });
+        };
+        return (async () => {
+            let reapplied = 0;
+            try {
+                const until = Date.now() + guard.seconds * 1000;
+                while (Date.now() < until && !touched && reapplied < guard.reapplies) {
+                    await new Promise(resolve => setTimeout(resolve, guard.interval));
+                    if (touched || sm.isApplyingConfig) {
+                        continue;
+                    }
+                    const changed = await drifted();
+                    if (changed.length == 0 || touched) {
+                        continue;
+                    }
+                    console.log(`[State Manager] Startup config: ${changed.length} field(s) changed by the WebUI while the page loaded (${changed.slice(0, 3).join(', ')}${changed.length > 3 ? ', ...' : ''}), applied again`);
+                    const undo = sm.lastConfigUndo;
+                    await sm.runConfigApplication(startupConfig);
+                    sm.lastConfigUndo = undo; // Undo still goes back to the UI before the startup config
+                    reapplied++;
+                }
+            }
+            finally {
+                events.forEach(name => document.removeEventListener(name, onUserInput, true));
+            }
+            return reapplied;
+        })();
     };
     sm.getQuickSettings = async function () {
         return sm.api.get("quicksettings")
