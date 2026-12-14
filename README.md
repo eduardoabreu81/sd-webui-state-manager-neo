@@ -46,6 +46,8 @@ Full version history: [Changelog](https://github.com/eduardoabreu81/sd-webui-sta
 
 ## 🗺️ Roadmap
 
+### v0.0.6 — Steps, CFG and Size on Forge Neo *(complete)* ✅
+
 ### v0.0.5 — Runs on reForge *(complete)* ✅
 
 ### v0.0.4 — Size, Hires and Distilled CFG on Forge Neo 2.31 *(complete)* ✅
