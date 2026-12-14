@@ -7,10 +7,12 @@
 <div align="center">
 
 [![Forge Neo](https://img.shields.io/badge/Forge-Neo-blue)](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)
+[![reForge](https://img.shields.io/badge/reForge-Gradio_6-blue)](https://github.com/Panchovix/stable-diffusion-webui-reForge)
+[![Gradio](https://img.shields.io/badge/Gradio-4.40_%7C_6-orange)](https://gradio.app/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/Version-0.0.4-blueviolet.svg)](#-whats-new)
 
-> **Extension for [Stable Diffusion WebUI Forge Neo](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)**
+> **Extension for [Stable Diffusion WebUI Forge Neo](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo) and [reForge](https://github.com/Panchovix/stable-diffusion-webui-reForge)**
 
 </div>
 
@@ -41,6 +43,8 @@ Full version history: [Changelog](https://github.com/eduardoabreu81/sd-webui-sta
 ---
 
 ## 🗺️ Roadmap
+
+### v0.0.5 — Runs on reForge *(complete)* ✅
 
 ### v0.0.4 — Size, Hires and Distilled CFG on Forge Neo 2.31 *(complete)* ✅
 
@@ -93,7 +97,7 @@ Full version history: [Changelog](https://github.com/eduardoabreu81/sd-webui-sta
 
 ## 📦 Installation
 
-1. Open Forge Neo and go to **Extensions**
+1. Open Forge Neo or reForge and go to **Extensions**
 2. Click **Install from URL**
 3. Paste:
 
@@ -103,7 +107,7 @@ https://github.com/eduardoabreu81/sd-webui-state-manager-neo
 
 4. Click **Install** and reload the WebUI
 
-> ⚠️ This extension is for **Forge Neo** only.
+> ⚠️ This extension is for **Forge Neo** and **reForge** only.
 >
 > For other environments, use the original [sd-webui-state-manager](https://github.com/SenshiSentou/sd-webui-state-manager).
 
@@ -145,6 +149,7 @@ Model loading and generation remain the responsibility of the Forge host.
 - 🧩 [sd-webui-state-manager](https://github.com/SenshiSentou/sd-webui-state-manager) by SenshiSentou — original project and core architecture
 - 🔧 [sd-webui-state-manager-continued](https://github.com/dane-9/sd-webui-state-manager-continued) by dane-9 — continued maintenance and fixes
 - 🧱 [Forge Neo](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo) by Haoming02 — platform this extension targets
+- 🧱 [reForge](https://github.com/Panchovix/stable-diffusion-webui-reForge) by Panchovix — also supported, on Gradio 6
 
 ### What Is Different In This Neo Fork
 
