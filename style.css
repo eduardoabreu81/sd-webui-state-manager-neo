@@ -10,9 +10,12 @@
     --sm-value-diff-missing: rgb(251, 146, 60);
 }
 
+/* Row for real (Gradio's own column rule wins otherwise) and no stretching: on a short tab the content grew to the
+   window's height, pushing the tabs down until the class is removed, and Infinite Image Browsing measured it there. */
 .contain.sd-webui-sm-host-contain {
     display: flex;
-    flex-direction: row;
+    flex-direction: row !important;
+    align-items: flex-start;
 }
 
 .contain.sd-webui-sm-host-contain #quicksettings {
