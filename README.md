@@ -10,7 +10,7 @@
 [![reForge](https://img.shields.io/badge/reForge-Gradio_6-blue)](https://github.com/Panchovix/stable-diffusion-webui-reForge)
 [![Gradio](https://img.shields.io/badge/Gradio-4.40_%7C_6-orange)](https://gradio.app/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-0.0.7-blueviolet.svg)](#-whats-new)
+[![Version](https://img.shields.io/badge/Version-0.0.8-blueviolet.svg)](#-whats-new)
 
 > **Extension for [Stable Diffusion WebUI Forge Neo](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo) and [reForge](https://github.com/Panchovix/stable-diffusion-webui-reForge)**
 
@@ -32,10 +32,11 @@ Save your full txt2img/img2img setup once — model, sampler, prompts, Hires set
 
 ## 🆕 What's New
 
-### v0.0.7 — Startup Config That Sticks
+### v0.0.8 — Everything Stays In Place
 
-- **The startup config stays applied on Forge Neo** - Forge Neo applies its UI preset when the page loads, a moment after State Manager has applied the startup config, and sampler, schedule type, steps and CFG went back to the preset's. For a few seconds after it is applied, a field the WebUI changes on its own is set again; Undo still goes back to the screen before the startup config
-- Nothing changes once you click or type on the page, and nothing changes on reForge, which does not reapply a preset at load
+- **Other tabs no longer open pushed down on Forge Neo** - when you left txt2img or img2img, the bar with the checkpoint and preset selectors grew to the height of the window for a moment. [Infinite Image Browsing](https://github.com/zanllp/sd-webui-infinite-image-browsing) measured its place right then and stayed at the bottom of the page; now it fills its tab every time
+- **No empty gap above the tabs on tall screens** - the same bar could also stay stretched on txt2img, with the panel open or closed
+- **The panel follows you back to txt2img on reForge** - after you opened img2img once, the panel stayed there and txt2img was left without it
 
 Full version history: [Changelog](https://github.com/eduardoabreu81/sd-webui-state-manager-neo/wiki/Changelog) on the wiki.
 
