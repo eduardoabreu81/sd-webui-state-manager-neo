@@ -31,20 +31,26 @@ function host() {
         querySelectorAll: () => []
     };
     const components = [];
+    const timers = [];
+    const observers = [];
+    class MutationObserver {
+        constructor(callback) { this.callback = callback; }
+        observe(target, options) { observers.push({ target, options, callback: this.callback }); }
+    }
     const window = { indexedDB: { open: () => request }, setTimeout: () => 1, components };
     vm.runInNewContext(runtime, {
         window, document, gradioApp: () => document,
         gradio_config: { components }, uiCurrentTab: { innerText: 'txt2img' }, onUiLoaded() {}, onAfterUiUpdate() {},
         HTMLInputElement: Input, HTMLSelectElement: Select, HTMLTextAreaElement: Textarea,
         AbortController, Event, Response, Uint8Array, Blob, CompressionStream, DecompressionStream, TextDecoder,
-        setTimeout: () => 1, clearTimeout() {}, alert() {}, console: { log() {}, warn() {}, error() {} }
+        MutationObserver, setTimeout: callback => { timers.push(callback); return 1; }, clearTimeout() {}, alert() {}, console: { log() {}, warn() {}, error() {} }
     });
     const sm = window.stateManager;
     sm.forgeNeoSelectorMap = selectors;
     // The generation tab that is shown decides the active type, as in the real UI
     elements.set('tab_txt2img', tab(true));
     elements.set('tab_img2img', tab(false));
-    return { sm, elements, window, request, document };
+    return { sm, elements, window, request, document, timers, observers };
 }
 
 function tab(shown) {
@@ -501,6 +507,32 @@ test('the active type is the generation tab that is shown, not a stale uiCurrent
     assert.equal(sm.utils.getCurrentGenerationTypeFromUI(), 'img2img');
     elements.set('tab_img2img', tab(false));
     assert.equal(sm.utils.getCurrentGenerationTypeFromUI(), null);
+});
+
+test('the panel follows a tab switch that only changes attributes, as in Gradio 6', () => {
+    const { sm, elements, timers, observers } = host();
+    const tabs = {};
+    elements.set('tabs', tabs);
+    let mounts = 0;
+    sm.mountPanelContainer = () => { mounts++; };
+    sm.followActiveTab();
+    assert.equal(observers.length, 1);
+    assert.equal(observers[0].target, tabs);
+    assert.deepEqual([...observers[0].options.attributeFilter], ['aria-selected']);
+    const change = () => { timers.length = 0; observers[0].callback(); timers.forEach(run => run()); };
+
+    // first visit to img2img: its results panel isn't built yet, so the panel isn't moved to the fallback place
+    elements.set('tab_txt2img', tab(false));
+    elements.set('tab_img2img', tab(true));
+    change();
+    assert.equal(mounts, 0);
+    elements.set('img2img_results_panel', {});
+    change();
+    assert.equal(mounts, 1);
+    // another tab (Extras, Settings...): mounted too, which hides the panel
+    elements.set('tab_img2img', tab(false));
+    change();
+    assert.equal(mounts, 2);
 });
 
 test('controls Forge Neo leaves out of ui-config are added once by selector, and only where missing', () => {

@@ -2163,6 +2163,7 @@
         sm.mountPanelContainer();
         sm.panelContainer.classList.add('open');
         sm.syncModalOverlayState();
+        sm.followActiveTab();
         // Event listeners
         // app.querySelector('#txt2img_generate').addEventListener('click', () => sm.lastUsedState = sm.getCurrentState('txt2img'));
         // app.querySelector('#img2img_generate').addEventListener('click', () => sm.lastUsedState = sm.getCurrentState('img2img'));
@@ -2250,6 +2251,24 @@
             sm.queueEntriesUpdate(0);
         }
         sm.syncModalOverlayState();
+    };
+    // Gradio 6 keeps the tabs already opened in the page, and switching between them only changes attributes:
+    // onAfterUiUpdate (elements added or removed) isn't called, and the panel stayed in the tab that was left.
+    sm.followActiveTab = function () {
+        const tabs = app.querySelector('#tabs');
+        if (!tabs) {
+            return;
+        }
+        const mount = () => {
+            const generationType = sm.utils.getCurrentGenerationTypeFromUI();
+            // A tab on its first visit is still being built: onAfterUiUpdate mounts the panel once it is there
+            if (generationType && !app.querySelector(`#${generationType}_results_panel`)) {
+                return;
+            }
+            sm.mountPanelContainer();
+        };
+        new MutationObserver(() => setTimeout(mount, 0))
+            .observe(tabs, { subtree: true, attributes: true, attributeFilter: ['aria-selected'] });
     };
     sm.mountPanelContainer = function () {
         if (!sm.panelContainer) {
